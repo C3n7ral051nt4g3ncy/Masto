@@ -35,6 +35,30 @@
 
 <br>
 
+## 🆕 **What's new in v3**
+
+Masto was rewritten from scratch.
+
+| | v2 | v3 |
+|---|---|---|
+| **What you can type** | a username or a server | also an account (`user@server`) or a profile link |
+| **A server does not answer** | shown as "not found" | listed at the end, with the reason |
+| **A dead or slow server** | could hold up the whole scan | the scan finishes without it |
+| **Servers missing from the list** | found through one big server | found through four, then asked directly |
+| **Deleted or suspended accounts** | not shown | shown |
+| **Same person on several servers?** | up to you | `Proof`, `Hint` or `Claim`, with the reason |
+| **Signup date** | the day | to the second, on accounts with a recent ID |
+| **Posting hours, apps, aliases** | no | yes |
+| **Look-alike domains** | no | flagged |
+| **Reports** | no | HTML, JSON and CSV |
+| **Tor and proxy** | no | yes |
+
+Also different: Masto needs Python 3.10 or newer, and `masto -u` no longer asks for another username at the end. Type `masto` alone for the interactive mode.
+
+**3.0.1**: a hostile server can no longer crash or freeze a scan.
+
+<br>
+
 ## ⬆️ **Upgrade to v3**
 
 With pip:
@@ -280,4 +304,4 @@ The **same username** can be found across different instances(servers):
 
 ## **Maltego Transform**
 
-A Maltego transform was made at the beginning of March 2025, and you can find the instructions here: https://github.com/C3n7ral051nt4g3ncy/Masto_Maltego_Transform
+A Maltego transform was made at the beginning of March 2025. Version 2, from December 2026, works with Masto v3. You can find the instructions here: https://github.com/C3n7ral051nt4g3ncy/Masto_Maltego_Transform
