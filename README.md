@@ -43,7 +43,17 @@ Masto needs Python 3.10 or newer.
 pip install masto
 ```
 
-or from GitHub:
+On a Mac, [pipx](https://pipx.pypa.io) is the easiest way. It also works on Linux:
+
+```bash
+brew install pipx
+pipx ensurepath
+pipx install masto
+```
+
+Then open a new terminal window and type `masto`.
+
+From GitHub:
 
 ```bash
 git clone https://github.com/C3n7ral051nt4g3ncy/Masto.git
@@ -53,14 +63,11 @@ pip install .
 
 To run it from a clone without installing it: `pip install -r requirements.txt`, then `python3 masto.py`.
 
-**Updating from v2:**
+**Updating:** `pip install --upgrade masto` or `pipx upgrade masto`, then check with `masto -V`.
 
-```bash
-pip install --upgrade masto
-masto -V
-```
-
-If `masto -V` gives an error or v2 comes back, your Python is older than 3.10. On macOS, Apple's `python3` is usually 3.9. Install a newer one from [python.org](https://www.python.org/downloads/), then use `python3.12 -m pip install --upgrade masto`.
+**If it does not work**, use `pipx` as above:
+- `pip` keeps v2: your Python is older than 3.10. On macOS, Apple's `python3` is usually 3.9. Remove v2 first with `/usr/bin/python3 -m pip uninstall masto`.
+- `externally-managed-environment`: your Python comes from Homebrew or from your Linux system, which do not let `pip` install programs directly.
 
 <br>
 
