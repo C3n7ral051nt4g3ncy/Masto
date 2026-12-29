@@ -35,6 +35,33 @@
 
 <br>
 
+## ⬆️ **Upgrade to v3**
+
+With pip:
+
+```bash
+pip install --upgrade masto
+```
+
+With pipx:
+
+```bash
+pipx upgrade masto
+```
+
+From a clone:
+
+```bash
+git pull
+pip install .
+```
+
+Then run `masto -V`. It should say `Masto 3.0.0` or higher. If you get an error instead, you still have v2: see **If it does not work** just below.
+
+Your v2 commands (`-u`, `-user`, `-i`, `-instance`) still work.
+
+<br>
+
 ## 🛠️ **Installation**
 
 Masto needs Python 3.10 or newer.
@@ -62,8 +89,6 @@ pip install .
 ```
 
 To run it from a clone without installing it: `pip install -r requirements.txt`, then `python3 masto.py`.
-
-**Updating:** `pip install --upgrade masto` or `pipx upgrade masto`, then check with `masto -V`.
 
 **If it does not work**, use `pipx` as above:
 - `pip` keeps v2: your Python is older than 3.10. On macOS, Apple's `python3` is usually 3.9. Remove v2 first with `/usr/bin/python3 -m pip uninstall masto`.
