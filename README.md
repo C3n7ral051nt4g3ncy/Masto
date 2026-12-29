@@ -53,6 +53,15 @@ pip install .
 
 To run it from a clone without installing it: `pip install -r requirements.txt`, then `python3 masto.py`.
 
+**Updating from v2:**
+
+```bash
+pip install --upgrade masto
+masto -V
+```
+
+If `masto -V` gives an error or v2 comes back, your Python is older than 3.10. On macOS, Apple's `python3` is usually 3.9. Install a newer one from [python.org](https://www.python.org/downloads/), then use `python3.12 -m pip install --upgrade masto`.
+
 <br>
 
 ## 👨‍💻 **Usage**
@@ -118,7 +127,7 @@ In interactive mode, type a number after a scan to open that account in depth.
 
 ## Masto Workflow
 
-<img width="933" src="https://user-images.githubusercontent.com/104733166/201748872-60872350-3c70-4988-b3c0-31e3ca194a27.png">
+<img alt="How Masto v3 works: a username, an account or a server, and what comes back" src="https://raw.githubusercontent.com/C3n7ral051nt4g3ncy/Masto/master/docs/workflow.svg">
 
 <br>
 
