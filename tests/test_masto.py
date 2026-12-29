@@ -2,9 +2,11 @@ import asyncio
 import csv
 import io
 import json
+import random
 import re
 import socket
 import time
+from urllib.parse import urlsplit
 
 import pytest
 from rich.console import Console
@@ -13,7 +15,7 @@ from masto import cli, report
 from masto.insight import Comparison, compare, quiet_hours, read_activity
 from masto.lookup import check_account, check_health, get_profile, get_server, scan_username
 from masto.models import Status, account_from_api, exact_time_from_id, find_identifiers, host_of, read_html
-from masto.net import Client, ThreadResolver
+from masto.net import Client, Reply, ThreadResolver
 from masto.servers import Server, bundled_file, load_servers, parse_list
 from masto.terminal import clean, plain, show
 from masto.view import profile_view, scan_view, server_view
@@ -507,6 +509,118 @@ def test_html_report_is_safe_and_loads_nothing():
     assert 'href="javascript' not in page and '"onmouseover' not in page
     assert "default-src 'none'" in page
     assert not re.search(r'(?:src|<link[^>]*href)="http', page)
+
+
+BROKEN = [None, True, -1, 3.5, 10**30, "", [], {}, "\ud800", "\x1b[2J\x00", "https://[", "https://a\ud800b/", "9" * 5000,
+          "2026-13-45T00:00:00Z", ["x"], {"a": 1}, [None], "<a href='https://['>x</a>", "&#xD800;",
+          {"acct": 5}, {"account": "x"}]  # fmt: skip
+
+
+def damage(value, dice):
+    """Replace random parts of a server's answer with things no real server should send."""
+    if dice.random() < 0.1:
+        return dice.choice(BROKEN)
+    if isinstance(value, dict):
+        return {key: damage(item, dice) for key, item in value.items()}
+    return [damage(item, dice) for item in value] if isinstance(value, list) else value
+
+
+@pytest.mark.parametrize("seed", range(150))
+def test_no_answer_can_crash_masto(seed):
+    """Scan, profile and server pages, in every output format, from servers that send garbage."""
+    dice = random.Random(seed)
+    site = field("Web", "https://alice.example", "2023-01-01T00:00:00Z")
+    person = account(
+        "a.test", "alice", note='<p>me@mail.example <a href="https://b.test/@alice">b</a></p>', fields=[site]
+    )
+    posts = [
+        post(f"2026-12-{day:02d}T10:00:00+00:00", mentions=[{"acct": "x"}], tags=[{"name": "T"}])
+        for day in range(1, 20)
+    ]
+    posts[3]["reblog"] = {"account": {"acct": "y@z.test"}}
+    answers = {
+        "/api/v1/accounts/lookup": person,
+        "/api/v2/search": {"accounts": [person]},
+        f"/api/v1/accounts/{person['id']}/statuses": posts,
+        f"/api/v1/accounts/{person['id']}/featured_tags": [{"name": "osint"}],
+        "/users/alice": {"alsoKnownAs": ["https://b.test/users/alice"]},
+        "/.well-known/webfinger": {"links": [{"rel": "self", "href": "https://a.test/users/alice"}]},
+        "/.well-known/nodeinfo": {"links": [{"href": "https://a.test/nodeinfo/2.0"}]},
+        "/nodeinfo/2.0": {"software": {"name": "x", "version": "1"}, "usage": {"users": {"total": 5}}},
+        "/api/v2/instance": {
+            "title": "A",
+            "contact": {"email": "a@a.test", "account": person},
+            "rules": [{"text": "r"}],
+        },
+        "/api/v1/instance": {"stats": {"user_count": 1}, "languages": ["en"]},
+        "/api/v1/instance/domain_blocks": [{"domain": "x.test", "severity": "suspend"}],
+    }
+
+    class Garbage:
+        requests = 0
+
+        async def get(self, url, *args, **kwargs):
+            answer = answers.get(urlsplit(url).path)
+            return Reply(url, 200 if answer else 404, json.dumps(damage(answer, dice)).encode())
+
+    async def go():
+        client = Garbage()
+        servers = [Server("a.test"), Server("b.test")]
+        return (
+            await scan_username(client, "alice", servers, hubs=["a.test"]),
+            await get_profile(client, "alice", "a.test"),
+            await get_server(client, "a.test"),
+        )
+
+    found, profile, server = run(go())
+    links = compare(found.found)
+    activity = read_activity(profile.posts, profile.account)
+    for result, view in (
+        (found, scan_view(found, links, full=True)),
+        (profile, profile_view(profile, activity)),
+        (server, server_view(server)),
+    ):
+        show(Console(file=io.StringIO(), width=90), view)
+        json.loads(report.to_json(report.to_data(result, links, activity)))
+        for text in (
+            plain(view),
+            report.to_html(view),
+            report.to_csv(result),
+            report.to_json(report.to_data(result, links, activity)),
+        ):
+            text.encode()
+
+
+def test_one_broken_server_does_not_stop_the_others(monkeypatch):
+    from masto import lookup
+
+    real = lookup.ask_profile_api
+
+    async def explode(client, server, username):
+        if server == "bad.test":
+            raise RuntimeError("anything")
+        return await real(client, server, username)
+
+    monkeypatch.setattr(lookup, "ask_profile_api", explode)
+    fediverse = Fediverse()
+    fediverse.add("bad.test")
+    fediverse.add("a.test", account("a.test", "alice"))
+    result = scan(fediverse, ["bad.test", "a.test"])
+    assert len(result.found) == 1
+    assert "unreadable answer" in result.having(Status.UNKNOWN)[0].reason
+
+
+def test_deep_nesting_and_endless_text_do_not_hang():
+    assert Reply("", 200, b"[" * 500_000).json() is None
+    start = time.monotonic()
+    for text in ("a" * 3_000_000, "a." * 1_000_000, "a@" + "b." * 1_000_000, "ABCD " * 500_000, "<a " * 1_000_000):
+        compare(people(*(account(server, "alice", note=text, display_name=text) for server in ("a.test", "b.test"))))
+    assert time.monotonic() - start < 5
+
+
+def test_broken_characters_stay_in_the_evidence():
+    text = report.to_json({"name": "bad \ud800 name"})
+    assert text.encode() and json.loads(text)["name"] == "bad \ud800 name"
 
 
 def test_csv_cells_cannot_become_formulas():

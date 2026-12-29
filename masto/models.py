@@ -14,6 +14,11 @@ USERNAME = re.compile(r"[a-z0-9_]+(?:[.-]+[a-z0-9_]+)*", re.I)
 DOMAIN = re.compile(r"(?=.{4,253}$)(?:[\w](?:[\w-]{0,61}[\w])?\.)+[^\W\d_][\w-]{0,61}[^\W_]", re.I)
 
 
+# Longer than any real profile. Everything below is written by strangers, and a
+# hostile server could send megabytes of text to keep us busy.
+MAX_HTML, MAX_TEXT, MAX_ROWS = 50_000, 2_000, 50
+
+
 class Status(str, Enum):
     FOUND = "found"
     GONE = "gone"  # the server says there was an account, now deleted or suspended
@@ -104,8 +109,8 @@ def host_of(url: str) -> str:
 
 def web_url(value: Any) -> str:
     """Keep http(s) URLs only: profile content is written by strangers."""
-    text = value.strip() if isinstance(value, str) else ""
-    return text if text.lower().startswith(("http://", "https://")) else ""
+    text = value.strip() if isinstance(value, str) and len(value) <= MAX_TEXT else ""
+    return text if re.fullmatch("https?://[^\\s\x00-\x1f\ud800-\udfff]+", text, re.I) else ""
 
 
 class _Text(HTMLParser):
@@ -134,7 +139,7 @@ def read_html(html: Any) -> tuple[str, list[tuple[str, str]]]:
     if not isinstance(html, str) or not html:
         return "", []
     parser = _Text()
-    parser.feed(html)
+    parser.feed(html[:MAX_HTML])
     parser.close()
     return "".join(parser.parts).strip(), parser.links
 
@@ -173,8 +178,13 @@ def find_identifiers(*texts: str) -> dict[str, list[str]]:
     return found
 
 
+def as_list(value: Any) -> list[Any]:
+    """A server's answer where a list belongs, whatever it really sent."""
+    return value if isinstance(value, list) else []
+
+
 def _str(value: Any) -> str:
-    return value.strip() if isinstance(value, str) else ""
+    return value[:MAX_TEXT].strip() if isinstance(value, str) else ""
 
 
 def _int(value: Any) -> int | None:
@@ -189,7 +199,7 @@ def account_from_api(data: dict[str, Any], server: str, source: str, evidence_ur
     """Build an Account from a Mastodon API account object. Every field is optional."""
     bio, bio_urls = read_html(data.get("note"))
     rows = []
-    for row in data.get("fields") or []:
+    for row in as_list(data.get("fields"))[:MAX_ROWS]:
         if not isinstance(row, dict):
             continue
         text, urls = read_html(row.get("value"))
@@ -197,6 +207,8 @@ def account_from_api(data: dict[str, Any], server: str, source: str, evidence_ur
         rows.append(Link(name, text, urls[0][0] if urls else "", _str(row.get("verified_at"))))
     moved = data.get("moved")
     account_id, created = str(data.get("id") or ""), _str(data.get("created_at"))
+    if not re.fullmatch(r"[\w-]{1,64}", account_id, re.ASCII):  # it goes into later requests
+        account_id = ""
     # Bots, Lemmy communities and the like may write names as user@domain
     username = _str(data.get("username")).split("@")[0]
     gone = data.get("suspended") is True

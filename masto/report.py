@@ -8,6 +8,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 from dataclasses import asdict
 from html import escape
 from pathlib import Path
@@ -119,7 +120,7 @@ def to_csv(result: Result) -> str:
         if result.admin:
             writer.writerow(["admin", _cell(result.admin.url)])
         for block in result.blocks or []:
-            writer.writerow([f"blocks ({block.get('severity')})", _cell(block["domain"])])
+            writer.writerow([_cell(f"blocks ({block.get('severity')})"), _cell(block["domain"])])
     else:
         writer.writerow(["server", "state", "detail"])
         writer.writerows([row.domain, row.state, _cell(row.detail)] for row in result)
@@ -249,4 +250,6 @@ def save(path: Path, content: str) -> str:
 
 
 def to_json(data: dict[str, Any]) -> str:
-    return json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    # Broken characters cannot be saved as they are. Written as \\udXXX they stay in the evidence.
+    return re.sub("[\ud800-\udfff]", lambda match: f"\\u{ord(match[0]):04x}", text)

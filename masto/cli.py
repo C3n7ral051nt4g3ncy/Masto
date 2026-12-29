@@ -348,6 +348,11 @@ class App:
 
 
 def main(argv: list[str] | None = None) -> None:
+    for stream in (sys.stdout, sys.stderr):
+        # Names use every alphabet. Pipes and files get UTF-8, even on Windows, and a
+        # terminal that lacks a character shows ? instead of stopping the program.
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace", **({} if stream.isatty() else {"encoding": "utf-8"}))
     parser = build_parser()
     options = parser.parse_args(argv)
     if options.tor and options.proxy:

@@ -41,7 +41,7 @@ class Reply:
         """The decoded JSON body, or None when the body is not JSON."""
         try:
             return json.loads(self.body)
-        except ValueError:
+        except (ValueError, RecursionError):  # RecursionError: a million nested brackets
             return None
 
     @property

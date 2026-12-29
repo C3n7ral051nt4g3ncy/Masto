@@ -13,6 +13,7 @@ from .models import (
     Account,
     Status,
     account_from_api,
+    as_list,
     host_of,
     now,
     read_html,
@@ -227,6 +228,11 @@ def _fill_from_copy(account: Account, copy: Account) -> Account:
     return account
 
 
+def _not_checked(username: str, domain: str, reason: str) -> Account:
+    url = f"https://{domain}/@{username}"
+    return Account(username, domain, url, Status.UNKNOWN, reason=reason, checked_at=now())
+
+
 async def scan_username(
     client: Client,
     username: str,
@@ -252,7 +258,10 @@ async def scan_username(
 
     async def check(server: Server) -> Account:
         nonlocal done
-        account = await check_account(client, server, username)
+        try:
+            account = await check_account(client, server, username)
+        except Exception as error:  # whatever one server sends, the others still count
+            account = _not_checked(username, server.domain, f"unreadable answer ({type(error).__name__})")
         done += 1
         on_progress(done, len(checks), account)
         return account
@@ -263,7 +272,10 @@ async def scan_username(
             tasks.add(checks[server.domain])
 
     async def ask_hub(hub: str) -> None:
-        found, problem = await search_hub(client, hub, username)
+        try:
+            found, problem = await search_hub(client, hub, username)
+        except Exception as error:
+            found, problem = [], f"unreadable answer ({type(error).__name__})"
         if problem:
             scan.warnings.append(f"Search on {hub} is not available: {problem}.")
         for copy in found:
@@ -291,16 +303,7 @@ async def scan_username(
         await asyncio.gather(*tasks, return_exceptions=True)
 
     results = [
-        Account(
-            username,
-            domain,
-            f"https://{domain}/@{username}",
-            Status.UNKNOWN,
-            reason="no answer in time",
-            checked_at=now(),
-        )
-        if task.cancelled()
-        else task.result()
+        _not_checked(username, domain, "no answer in time") if task.cancelled() else task.result()
         for domain, task in checks.items()
     ]
     for account in results:
@@ -361,8 +364,8 @@ async def get_aliases(client: Client, account: Account) -> tuple[list[str], str]
     data = reply.json() if reply.status == 200 else None
     if not isinstance(data, dict):
         return [], f"not readable: {reply.problem}" if reply.status != 200 else "not published"
-    names = data.get("alsoKnownAs") or []
-    return [url for name in ([names] if isinstance(names, str) else names) if (url := web_url(name))], ""
+    names = data.get("alsoKnownAs")
+    return [url for name in ([names] if isinstance(names, str) else as_list(names)) if (url := web_url(name))], ""
 
 
 async def get_profile(client: Client, username: str, domain: str, *, posts: int = 40) -> Profile:
@@ -382,7 +385,7 @@ async def get_profile(client: Client, username: str, domain: str, *, posts: int 
     async def tags() -> list[str]:
         reply = await client.get(f"https://{account.server}/api/v1/accounts/{quote(account.id)}/featured_tags")
         data = reply.json() if reply.status == 200 else None
-        return [str(tag["name"]) for tag in data or [] if isinstance(tag, dict) and tag.get("name")]
+        return [str(tag["name"]) for tag in as_list(data) if isinstance(tag, dict) and tag.get("name")]
 
     (
         (profile.posts, profile.posts_note),
@@ -431,7 +434,7 @@ async def get_server(client: Client, domain: str) -> ServerInfo:
     async def fetch_nodeinfo() -> Any:
         index = await fetch("/.well-known/nodeinfo")
         links = index.get("links") if isinstance(index, dict) else None
-        urls = [web_url(link.get("href")) for link in links or [] if isinstance(link, dict)]
+        urls = [web_url(link.get("href")) for link in as_list(links) if isinstance(link, dict)]
         if not (urls := [url for url in urls if host_of(url)]):
             return None
         reply = await client.get(urls[-1])
@@ -476,7 +479,7 @@ async def get_server(client: Client, domain: str) -> ServerInfo:
     admin = pick(v2, "contact", "account") or v1.get("contact_account")
     if isinstance(admin, dict) and admin.get("username"):
         info.admin = account_from_api(admin, domain, "server API", f"https://{domain}/api/v2/instance")
-    info.languages = [str(code) for code in v2.get("languages") or v1.get("languages") or []]
+    info.languages = [str(code) for code in as_list(v2.get("languages") or v1.get("languages"))]
 
     signup = v2.get("registrations")
     is_open = signup.get("enabled") if isinstance(signup, dict) else v1.get("registrations")
@@ -494,7 +497,7 @@ async def get_server(client: Client, domain: str) -> ServerInfo:
     info.thumbnail = web_url(thumbnail)
     info.rules = [
         str(rule["text"])
-        for rule in v2.get("rules") or v1.get("rules") or []
+        for rule in as_list(v2.get("rules") or v1.get("rules"))
         if isinstance(rule, dict) and rule.get("text")
     ]
     if isinstance(blocks, list):

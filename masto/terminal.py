@@ -15,8 +15,9 @@ from .view import MEANING, Bars, Cell, Facts, Grid, Note, View
 STYLES = {"strong": "bold green", "good": "green", "warn": "yellow", "bad": "bold red", "dim": "dim"}
 
 # Names and bios are written by strangers. Escape sequences could rewrite the
-# screen, and right-to-left marks could disguise a name or a link.
-UNSAFE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+# screen, and right-to-left marks could disguise a name or a link. Lone surrogates
+# (\ud800-\udfff) are not valid text at all: printing or saving one is an error.
+UNSAFE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ud800-\udfff]")
 
 LOGO = """\
 ███╗   ███╗ █████╗ ███████╗████████╗ ██████╗
@@ -116,7 +117,7 @@ def show(console: Console, view: View, *, explain: bool = False) -> None:
 
 def plain(view: View, *, explain: bool = False) -> str:
     """The same content for a pipe: one item per line, tab-separated, nothing wrapped."""
-    lines = [f"# {view.title}: {view.subtitle}"]
+    lines = [f"# {clean(view.title)}: {clean(view.subtitle)}"]
 
     def flat(cell: Cell) -> str:
         return " ".join(clean(cell.text).split())
@@ -136,5 +137,5 @@ def plain(view: View, *, explain: bool = False) -> str:
             for label, cell in block.rows:
                 previous = label or previous
                 note = f"\t({MEANING[label]})" if explain and label in MEANING else ""
-                lines.append(f"{previous}\t{flat(cell)}{note}")
+                lines.append(f"{clean(previous)}\t{flat(cell)}{note}")
     return "\n".join(lines) + "\n"

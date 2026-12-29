@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 from .models import Account, host_of
 
-HANDLE = re.compile(r"@?([\w.-]+)@((?:[\w-]+\.)+[a-z][\w-]+)", re.I)
+HANDLE = re.compile(r"(?<![\w.-])@?([\w.-]+)@((?:[\w-]+\.)+[a-z][\w-]+)", re.I)
 
 
 # --------------------------------------------------------------------------- same person?
@@ -44,7 +44,10 @@ def fedi_key(url: str) -> str:
 
 
 def tidy_url(url: str) -> str:
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:  # such as https://[
+        return url
     host = (parts.hostname or "").removeprefix("www.")
     return f"{host}{parts.path.rstrip('/')}" + (f"?{parts.query}" if parts.query else "")
 
@@ -205,8 +208,17 @@ class Activity:
     boosted: list[tuple[str, int]] = field(default_factory=list)
 
 
-def _full_handle(acct: Any, server: str) -> str:
-    acct = str(acct or "")
+def _dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _names(items: Any, key: str) -> list[str]:
+    """The text found under this key in a list of objects, whatever else a server put there."""
+    names = [_dict(item).get(key) for item in items] if isinstance(items, list) else []
+    return [name for name in names if isinstance(name, str) and name]
+
+
+def _full_handle(acct: str, server: str) -> str:
     return acct if "@" in acct else f"{acct}@{server}"
 
 
@@ -242,17 +254,17 @@ def read_activity(posts: list[dict[str, Any]], account: Account) -> Activity | N
         moments.append(moment.astimezone(timezone.utc))
         if isinstance(post.get("reblog"), dict):
             boosts += 1
-            boosted[_full_handle((post["reblog"].get("account") or {}).get("acct"), account.server)] += 1
+            boosted.update(
+                _full_handle(acct, account.server) for acct in _names([post["reblog"].get("account")], "acct")
+            )
             continue
         if post.get("in_reply_to_id"):
             replies += 1
-        if post.get("language"):
-            languages[post["language"]] += 1
-        if isinstance(post.get("application"), dict) and post["application"].get("name"):
-            apps[post["application"]["name"]] += 1
-        hashtags.update(str(tag.get("name")).lower() for tag in post.get("tags") or [] if tag.get("name"))
-        for mention in post.get("mentions") or []:
-            handle = _full_handle(mention.get("acct"), account.server)
+        languages.update(_names([post], "language"))
+        apps.update(_names([post.get("application")], "name"))
+        hashtags.update(name.lower() for name in _names(post.get("tags"), "name"))
+        for acct in _names(post.get("mentions"), "acct"):
+            handle = _full_handle(acct, account.server)
             if handle.lower() != account.handle.lower():
                 talks_to[handle] += 1
     if not moments:
