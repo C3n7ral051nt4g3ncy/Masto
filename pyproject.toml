@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "masto"
+dynamic = ["version"]
+description = "OSINT on Mastodon and fediverse accounts and servers."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "OSINT_Tactical (AKA C3n7ral051nt4g3ncy)" }]
+keywords = ["osint", "mastodon", "fediverse", "investigation"]
+requires-python = ">=3.10"
+dependencies = ["aiohttp>=3.10.11", "aiohttp-socks>=0.9", "certifi", "rich>=13"]
+classifiers = [
+    "Environment :: Console",
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "trustme"]
+
+[project.scripts]
+masto = "masto.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/C3n7ral051nt4g3ncy/Masto"
+
+[tool.hatch.version]
+path = "masto/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["masto"]
+
+# One copy of the list, at the root, because v2 installs still download it from there
+[tool.hatch.build.targets.wheel.force-include]
+"fediverse_instances.json" = "masto/fediverse_instances.json"
+
+[tool.hatch.build.targets.sdist]
+include = ["/masto", "/tests", "/masto.py", "/fediverse_instances.json", "/README.md", "/LICENSE"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+ignore = ["E501", "UP017", "UP042", "ASYNC109", "ASYNC240"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

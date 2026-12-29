@@ -4,11 +4,6 @@
 
 <br>
 
-## Stargazers over time
-[![Stargazers over time](https://starchart.cc/C3n7ral051nt4g3ncy/Masto.svg?variant=adaptive)](https://starchart.cc/C3n7ral051nt4g3ncy/Masto)
-
-<br>
-
 <div align="center">
 
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
@@ -28,93 +23,102 @@
 
 ## 🐘 **About Masto**
 
-**Masto provides information/intelligence on [Mastodon.social](https://mastodon.social) users and fediverse instances (servers).** <br>
-Masto OSINT Tool has been added as a Python package on PyPI --> https://pypi.org/project/masto/ 
-- Latest version --> https://pypi.org/project/masto/2.0.5/
+**Masto finds and reads [Mastodon](https://joinmastodon.org) and fediverse accounts and servers.** No account, no API key.
+
+- Give it a **username**: it asks every server in its list at once, and says which accounts look like the same person and why.
+- Give it an **account**: it reads the whole public profile, the exact signup time and the posting habits.
+- Give it a **server**: it shows who runs it, how to contact them, how big it is and which servers it blocks.
+
+<img alt="A Masto scan of a fictional username" src="https://raw.githubusercontent.com/C3n7ral051nt4g3ncy/Masto/master/docs/scan.svg">
+
+*The accounts in this picture are fictional.*
 
 <br>
 
-## 🚀 **Masto capabilities**
-**Masto OSINT Tool** helps to:
-- Find user ID
-- Find exact username match across instances (the tool currently pulls many accounts with the username **```OSINT```**, whereas the mastodon.social (browser search bar) returns one result, as well as returning unreliable results, such as accounts that only start with ```osint```
-- Find all accounts belonging to a user without logging in to Mastodon (**Mastodon requires users to log in and after 5 results you get**: ```401 Search queries pagination is not supported without authentication```
-- Find username correlation (can't be found by browser)
-- Check if the user is a bot
-- Check if the account is a group
-- Check if the account is locked
-- Check if the user opted to be listed on the profile directory
-- Get avatar link with an **additional choice** of opening the avatar within your browser
-- Get profile creation date
-- Get number of followers & following
-- Get number of posts
-- Get user last status date
-- Get user's bio
+## 🛠️ **Installation**
 
-### **Additional instance (server) feature**
-**This is a nice feature**, if you type ```social.network.europa.eu``` on [Mastodon.social](https://mastodon.social/search) , you won't get a result as the instance is set to ```not discoverable```. <br>
+Masto needs Python 3.10 or newer.
 
-**This function helps to**:
-- Get information on an instance
-- Get instance Admin ID
-- Get instance email
-- Get a short description
-- Get server thumbnail link
-- Get instance creation date
-- Get instance language used
-- Get instance admin count of followers and following
-- Get instance admin last status date
-- Get header image link and avatar link
-- Get instance display name
-- Get admin url
-- Get admin avatar
-- Check if instance admin account is locked
-- Check if registration is required and if the admin needs to approve the request
-- Check if the admin is a bot
+```bash
+pip install masto
+```
+
+or from GitHub:
+
+```bash
+git clone https://github.com/C3n7ral051nt4g3ncy/Masto.git
+cd Masto
+pip install .
+```
+
+To run it from a clone without installing it: `pip install -r requirements.txt`, then `python3 masto.py`.
+
+<br>
+
+## 👨‍💻 **Usage**
+
+Type what you have. Masto works out what it is.
+
+```bash
+masto Gargron                      # a username, on every server at once
+masto @Gargron@mastodon.social     # one account in depth (a profile URL works too)
+masto infosec.exchange             # a server
+masto                              # interactive mode
+```
+
+In interactive mode, type a number after a scan to open that account in depth.
+
+| Option | What it does |
+|---|---|
+| `-w`, `--wide` | also scan the servers of the joinmastodon.org directory |
+| `-o FILE` | save to `.html`, `.json` or `.csv`, and print the SHA-256 of the file (can be repeated) |
+| `--json` | print JSON, for `jq` or another tool |
+| `-q`, `--quiet` | no banner |
+| `-e`, `--explain` | say what each piece of data reveals |
+| `--posts N` | posts to read on a profile (default 40, more gives better posting hours) |
+| `--tor`, `--proxy URL` | go through Tor or another proxy, DNS lookups included. If the proxy is down, nothing is sent |
+| `--avatars` | put the avatars in the HTML report. Off by default: you do not know what is in them |
+| `-t SEC` | wait this long for every server, even the slowest |
+| `--servers FILE` | use your own list, in the format of `fediverse_instances.json` |
+| `--check-servers` | find dead servers in the list |
+
+`-u`, `-user`, `-i` and `-instance` from v2 still work. The exit code is `0` when something is found and `1` when nothing is.
+
+<br>
+
+## 🚀 **What Masto finds**
+
+**On a username**
+- Accounts on the servers of the Masto list, asked directly
+- Accounts on servers that are *not* in the list, through the public search of four big servers
+- Accounts that **existed and were deleted or suspended**
+- Copies of a profile kept by another server when the home server is gone
+- Which accounts may have the same owner, with the reason:
+  - `Proof`: both sides confirm it (a move that the new account confirms, the same verified link, profiles that point at each other)
+  - `Hint`: anybody could have copied it (same link, same bio, same name)
+  - `Claim`: one account points at another, which does not answer. Parodies and impersonators do this too, so a claim never groups accounts
+- Look-alike domains, such as `mastodon.social.something.example`
+
+**On an account**
+- User ID, followers, following, posts, last post, locked, bot, group, directory opt-out
+- **Signup time to the second.** Mastodon only publishes the day, but the account ID contains the exact time (accounts with a recent ID format)
+- Every row of the profile table, with the date when a link was verified
+- Emails, Matrix IDs and PGP fingerprints written in the profile
+- Aliases declared by the owner, and where the account moved to
+- Posting hours in UTC, quiet hours, languages, apps, hashtags, most mentioned and most boosted accounts
+- Avatar, header, avatar description, RSS feed and Wayback Machine link
+
+**On a server**
+- Software and version, users, active users, posts, known servers
+- Contact email and the full profile of the admin
+- Sign-up rules, minimum age, languages, server rules
+- Which servers it blocks, when it publishes the list
 
 <br>
 
 ## Masto Workflow
 
 <img width="933" src="https://user-images.githubusercontent.com/104733166/201748872-60872350-3c70-4988-b3c0-31e3ca194a27.png">
-
-<br>
-
-![](assets/workflow.png)
-
-<br>
-
-## 🛠️ **Installation**
-
-### Using PyPI
-
-https://pypi.org/project/masto/
-
-```pip install masto==2.0.5```
-
-<br>
-
-### Using GitHub
-
-```bash
-git clone https://github.com/C3n7ral051nt4g3ncy/Masto.git
-cd Masto
-python3 setup.py install
-```
-
-<br>
-
-## 👨‍💻 **Usage**
-
-
-- Help:
-```masto -h``` 
-
-- Search for user
-```masto -user {username}```
-
-- Search for instance
-```masto -instance {instance_name}```
 
 <br>
 
@@ -143,12 +147,12 @@ python3 setup.py install
 <br>
 <br>
 
-|**Use case 3**    | **Getting information on locked instances**:|
+|**Use case 3**    | **Getting information on a server**:|
 | ---------------- |:-------------------------------------------:|
 
-- Tried searching for the instance [0sint.social](https://0sint.social/about), there isn't much information via a browser search because it's locked.
+- Ran ```masto infosec.exchange```, a well-known server where an admin approves each sign-up.
 
-🪄 **Masto successful outcome**: **Masto found more information on the instance and on the admin, including email address.**
+🪄 **Masto successful outcome**: **One command shows who runs the server and how to contact them (admin profile and email address), its software, its size, its rules and the servers it blocks when the list is public.**
 
 <br>
 <br>
@@ -173,19 +177,18 @@ The **same username** can be found across different instances(servers):
 
 ## 👤 **Testing on known users and instances**
 
-- For a username test, try: ```python3 masto.py -u Gargron```, the founder of [Mastodon.social](https://mastodon.social), this pulls a wopping 11 accounts!!! (keep in mind that the same username doesn't prove the 11 accounts belong to @Gargron {Gargron is the Mastodon Dev}).
-- For an instance test, try: ```python3 masto.py -i social.network.europa.eu```
+- For a username test, try: ```masto Gargron```, the founder of [Mastodon.social](https://mastodon.social). Several servers have an account with this name. Keep in mind that the same username doesn't prove that they all belong to him.
+- For a server test, try: ```masto infosec.exchange```
 
 <br>
 
-## :white_circle: **Mastodon API reliability issues**
-- You may know of a valid user & have the link to the user's profile, you input the username on Masto but get no result.
-- I asked the Mastodon Team about this api issue, they replied:
+## :white_circle: **How reliable is a result?**
+- Mastodon has no global search. The Mastodon team explains it this way:
 > There is no global search, the server will reply with what it knows about. If it has not encountered the account, it will not return it in search results.
 
-- 🟢 **Masto v2.0 fixes this**, the scan of Masto's own json instances list comes in support of Mastodon's API and picks up on things the API missed.
-- **v2.0 is 100% reliable** if the server is listed in the Masto ```fediverse_instances.json``` file.
-- This fix is thanks to [@Webbreacher](https://github.com/WebBreacher) who suggested this feature.
+- This is why Masto asks each server directly. The idea came from [@Webbreacher](https://github.com/WebBreacher).
+- Masto never turns a silence into a "not found". Servers that did not answer are listed at the end of each scan, with the reason: **the account may exist there**.
+- A server that is not in the list, not in the directory (`--wide`) and unknown to the four big servers will be missed. If you have its name, ask for `username@server`.
 
 <br>
 
